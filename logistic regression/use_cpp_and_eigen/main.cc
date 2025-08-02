@@ -8,7 +8,7 @@ using namespace Eigen;
 int main(){
 
 	//data prepare,10 samples
-	MatrixXd X(10,2);
+	MatrixXd X(10,20);
 	X<<1.0,0.8,2.0,1.7,3.0,2.5,4.0,3.6,5.0,4.9,
 	   1.0,1.2,2.0,2.5,3.0,3.4,4.0,4.5,5.0,6.0;
 	VectorXi y(10);
