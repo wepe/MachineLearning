@@ -1,11 +1,12 @@
 # -*-coding:utf8-*-#
 """
-本程序实现的功能：
-在train_CNN_olivettifaces.py中我们训练好并保存了模型的参数，利用这些保存下来的参数来初始化CNN模型，
-这样就得到一个可以使用的CNN系统，将人脸图输入这个CNN系统，预测人脸图的类别。
+Function of this program:
+In train_CNN_olivettifaces.py, we have trained the model and saved its parameters. These saved parameters are then used to initialize the CNN model.
+In this way, we obtain a usable CNN system. By inputting a face image into this CNN system, it can predict the class (category) of the face image.
 
-@author:wepon(http://2hwp.com)
-讲解这份代码的文章：http://blog.csdn.net/u012162613/article/details/43277187
+Author: wepon (http://2hwp.com
+)
+Explanation article for this code: http://blog.csdn.net/u012162613/article/details/43277187
 """
 
 import os
@@ -21,8 +22,9 @@ from theano.tensor.signal import downsample
 from theano.tensor.nnet import conv
 
 
-#读取之前保存的训练参数
-#layer0_params~layer3_params都是包含W和b的,layer*_params[0]是W，layer*_params[1]是b
+# Load the previously saved training parameters
+# layer0_params ~ layer3_params each contain W and b
+# layer*_params[0] is W (weights), layer*_params[1] is b (bias)
 def load_params(params_file):
     f=open(params_file,'rb')
     layer0_params=cPickle.load(f)
@@ -32,7 +34,7 @@ def load_params(params_file):
     f.close()
     return layer0_params,layer1_params,layer2_params,layer3_params
 
-#读取图像，返回numpy.array类型的人脸数据以及对应的label
+# Load the image, return face data as a numpy.array along with the corresponding label
 def load_data(dataset_path):
     img = Image.open(dataset_path)
     img_ndarray = numpy.asarray(img, dtype='float64')/256
@@ -52,8 +54,8 @@ def load_data(dataset_path):
 
 
 """
-train_CNN_olivettifaces中的LeNetConvPoolLayer、HiddenLayer、LogisticRegression是随机初始化的
-下面将它们定义为可以用参数来初始化的版本
+In train_CNN_olivettifaces, LeNetConvPoolLayer, HiddenLayer, and LogisticRegression are randomly initialized.
+Below, they are redefined as versions that can be initialized using given parameters.
 """
 class LogisticRegression(object):
     def __init__(self, input, params_W,params_b,n_in, n_out):
@@ -93,21 +95,21 @@ class HiddenLayer(object):
         self.params = [self.W, self.b]
 
 	
-#卷积+采样层（conv+maxpooling）
+#（conv+maxpooling）
 class LeNetConvPoolLayer(object):
     def __init__(self,  input,params_W,params_b, filter_shape, image_shape, poolsize=(2, 2)):
         assert image_shape[1] == filter_shape[1]
         self.input = input
         self.W = params_W
         self.b = params_b
-        # 卷积
+        
         conv_out = conv.conv2d(
             input=input,
             filters=self.W,
             filter_shape=filter_shape,
             image_shape=image_shape
         )
-        # 子采样
+        
         pooled_out = downsample.max_pool_2d(
             input=conv_out,
             ds=poolsize,
@@ -118,23 +120,28 @@ class LeNetConvPoolLayer(object):
 
 
 """
-用之前保存下来的参数初始化CNN，就得到了一个训练好的CNN模型，然后使用这个模型来测图像
-注意：n_kerns跟之前训练的模型要保持一致。dataset是你要测试的图像的路径，params_file是之前训练时保存的参数文件的路径
+Initialize the CNN using the previously saved parameters to obtain a trained CNN model,
+and then use this model to test images.
+
+Note: n_kerns must be consistent with the model used during training.
+dataset is the path to the images you want to test, and params_file is the path
+to the parameter file saved during training.
 """
 def use_CNN(dataset='olivettifaces.gif',params_file='params.pkl',nkerns=[5, 10]):   
     
-    #读取测试的图像，这里读取整个olivettifaces.gif，即全部样本，得到faces、label
+  # Load the test images; here the entire olivettifaces.gif is loaded (i.e., all samples),
+# resulting in faces and labels
     faces,label=load_data(dataset)
-    face_num = faces.shape[0]   #有多少张人脸图
+    face_num = faces.shape[0]  # Number of face images
   
-    #读入参数
+   # Load parameters
     layer0_params,layer1_params,layer2_params,layer3_params=load_params(params_file)
     
-    x = T.matrix('x')  #用变量x表示输入的人脸数据，作为layer0的输入
+    x = T.matrix('x')  # Use variable x to represent the input face data, which serves as the input to layer0
 
-    ######################
-    #用读进来的参数初始化各层参数W、b
-    ######################
+######################
+# Initialize the parameters W and b of each layer using the loaded parameters
+######################
     layer0_input = x.reshape((face_num, 1, 57, 47)) 
     layer0 = LeNetConvPoolLayer(
         input=layer0_input,
@@ -166,43 +173,46 @@ def use_CNN(dataset='olivettifaces.gif',params_file='params.pkl',nkerns=[5, 10])
 
     layer3 = LogisticRegression(input=layer2.output, params_W=layer3_params[0],params_b=layer3_params[1],n_in=2000, n_out=40)   
      
-    #定义theano.function，让x作为输入，layer3.y_pred（即预测的类别）作为输出
-    f = theano.function(
-        [x],    #funtion 的输入必须是list，即使只有一个输入
-        layer3.y_pred
-    )
-    
-    #预测的类别pred
-    pred = f(faces)
-    
+ # Define theano.function, with x as input and layer3.y_pred (i.e., predicted class) as output
+f = theano.function(
+    [x],    # The input of function must be a list, even if there is only one input
+    layer3.y_pred
+)
 
-    #将预测的类别pred与真正类别label对比，输出错分的图像
-    for i in range(face_num): 
-	 if pred[i] != label[i]:
-                print('picture: %i is person %i, but mis-predicted as person %i' %(i, label[i], pred[i]))
+# Predicted classes
+pred = f(faces)
+
+# Compare predicted classes (pred) with true labels (label) and output misclassified images
+for i in range(face_num): 
+    if pred[i] != label[i]:
+        print('picture: %i is person %i, but mis-predicted as person %i' % (i, label[i], pred[i]))
 
 
 if __name__ == '__main__':
-	use_CNN()
+    use_CNN()
 
 
+"""
+Some notes on understanding theano.function (may not be entirely correct; revisit after deeper understanding):
 
-"""一点笔记,对theano.function的理解，不一定正确，后面深入理解了再回头看看
+In Theano, computation only happens after defining a function with inputs and outputs.
+For example, in use_CNN, even if we pass faces as input while defining layer0 and build layer1 to layer3,
+we still cannot directly use layer3.y_pred to get the predicted class.
 
-在theano里面，必须通过function定义输入x和输出，然后调用function，才会开始计算，比如在use_CNN里面，在定义layer0时，即使将faces作为输入，将layer1～layer3定义好后，也无法直接用layer3.y_pred来获得所属类别。
-因为在theano中，layer0～layer3只是一种“图”关系，我们定义了layer0～layer3，也只是创建了这种图关系，但是如果没有funtion，它是不会计算的。
+This is because in Theano, layer0 to layer3 only define a "graph" relationship.
+Defining these layers just builds the computational graph, but without a function, no computation is executed.
 
-这也是为什么要定义x的原因：
+This is why we define x:
     x = T.matrix('x')
 
-然后将变量x作为layer0的输入。
-最后，定义一个function：
+Then use variable x as the input to layer0.
+
+Finally, define a function:
 f = theano.function(
-        [x],    #funtion 的输入必须是list，即使只有一个输入
+        [x],    # The input must be a list, even if there is only one input
         layer3.y_pred
     )
 
-将x作为输入，layer3.y_pred作为输出。
-当调用f(faces)时，就获得了预测值
-
+Here, x is the input and layer3.y_pred is the output.
+When calling f(faces), we obtain the prediction results.
 """
